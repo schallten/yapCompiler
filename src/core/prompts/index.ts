@@ -5,7 +5,7 @@ import type { Clarification, ExtractionResult } from '../pipeline/types';
 import type { Task } from '../ir';
 
 /** Bump whenever any prompt text or stage schema changes (eval fixtures check this). */
-export const PROMPT_VERSION = 'prompts-1';
+export const PROMPT_VERSION = 'prompts-2';
 
 export const classifyResponseSchema = z.object({
   intent_type: IntentTypeSchema,
@@ -115,6 +115,7 @@ const EXTRACT_SYSTEM_PROMPT = [
   '- assumptions: defaults you had to assume. Give a confidence from 0 to 1. If confidence is below 0.6, either ask an open question or set needs_confirmation to true.',
   '- open_questions: at most 3 high-impact questions. Mark blocking true only when implementing without an answer would likely produce a wrong or risky result. Do not ask about details that are already clear.',
   '- Vague or ambiguous requests (for example "make login faster" with no target, or "clean up the code") must produce an open question or a low-confidence assumption. Never silently guess.',
+  '- Contradictions: when the request asks for something and also forbids it (for example "make it faster" and "do not touch the database"), surface the tension as an open question that asks which side takes priority. Never silently pick a side.',
   '- Keep every statement concise and specific so a coding agent can act on it.',
   SHARED_JSON_RULE,
 ].join('\n');

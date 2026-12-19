@@ -1,6 +1,6 @@
 import type { Spec } from '../../core/ir';
 import { parseSpec } from '../../core/ir';
-import type { Mode } from '../../core/pipeline/types';
+import type { Clarification, Mode } from '../../core/pipeline/types';
 import type { RenderTarget } from '../../core/render';
 import { isTauriRuntime } from '../env';
 import { getDatabase } from './client';
@@ -18,6 +18,7 @@ export interface StoredSpec {
   user_edited: boolean;
   edited_output?: string;
   edited_target?: RenderTarget;
+  clarifications: Clarification[];
 }
 
 interface SpecRow {
@@ -32,9 +33,42 @@ interface SpecRow {
   user_edited: number;
   edited_output: string | null;
   edited_target: string | null;
+  clarifications_json: string | null;
 }
 
 const FALLBACK_KEY = 'yapcompiler:specs';
+
+function parseClarifications(raw: string | null | undefined): Clarification[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is Clarification =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as Clarification).question === 'string' &&
+          typeof (item as Clarification).answer === 'string',
+      )
+      .map((item) => ({ question: item.question, answer: item.answer }));
+  } catch {
+    return [];
+  }
+}
+
+function normalizeClarifications(value: unknown): Clarification[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is Clarification =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as Clarification).question === 'string' &&
+        typeof (item as Clarification).answer === 'string',
+    )
+    .map((item) => ({ question: item.question, answer: item.answer }));
+}
 
 function rowToStoredSpec(row: SpecRow): StoredSpec {
   return {
@@ -49,6 +83,7 @@ function rowToStoredSpec(row: SpecRow): StoredSpec {
     user_edited: Boolean(row.user_edited),
     edited_output: row.edited_output ?? undefined,
     edited_target: (row.edited_target as RenderTarget | null) ?? undefined,
+    clarifications: parseClarifications(row.clarifications_json),
   };
 }
 
@@ -65,14 +100,18 @@ function recordToParams(record: StoredSpec): unknown[] {
     record.user_edited ? 1 : 0,
     record.edited_output ?? null,
     record.edited_target ?? null,
+    JSON.stringify(record.clarifications ?? []),
   ];
 }
+
+const SPEC_COLUMNS =
+  'id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target, clarifications_json';
 
 async function insertSpec(database: Database, record: StoredSpec): Promise<void> {
   await database.execute(
     `INSERT OR REPLACE INTO specs
-      (id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target, clarifications_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     recordToParams(record),
   );
 }
@@ -81,8 +120,12 @@ function readFallbackSpecs(): StoredSpec[] {
   try {
     const raw = localStorage.getItem(FALLBACK_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as StoredSpec[];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as StoredSpec[]).map((spec) => ({
+      ...spec,
+      clarifications: normalizeClarifications(spec.clarifications),
+    }));
   } catch {
     return [];
   }
@@ -108,7 +151,7 @@ export async function listSpecs(limit = 100): Promise<StoredSpec[]> {
 
   const database = await getDatabase();
   const rows = await database.select<SpecRow[]>(
-    `SELECT id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target
+    `SELECT ${SPEC_COLUMNS}
      FROM specs ORDER BY created_at DESC, id DESC LIMIT ?`,
     [limit],
   );
@@ -122,7 +165,7 @@ export async function getSpec(id: string): Promise<StoredSpec | null> {
 
   const database = await getDatabase();
   const rows = await database.select<SpecRow[]>(
-    `SELECT id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target
+    `SELECT ${SPEC_COLUMNS}
      FROM specs WHERE id = ?`,
     [id],
   );
@@ -188,7 +231,7 @@ export async function exportAllSpecs(): Promise<StoredSpec[]> {
 
   const database = await getDatabase();
   const rows = await database.select<SpecRow[]>(
-    `SELECT id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target
+    `SELECT ${SPEC_COLUMNS}
      FROM specs ORDER BY created_at ASC, id ASC`,
   );
   return rows.map(rowToStoredSpec);
@@ -228,8 +271,8 @@ export async function importSpecs(records: StoredSpec[]): Promise<{ added: numbe
     }
     await database.execute(
       `INSERT INTO specs
-        (id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, created_at, ir_json, input_text, mode, provider, model, prompt_version, user_edited, edited_output, edited_target, clarifications_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       recordToParams(record),
     );
     existingIds.add(record.id);

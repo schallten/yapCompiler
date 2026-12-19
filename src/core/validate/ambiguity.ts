@@ -35,3 +35,45 @@ export function limitOpenQuestions(spec: Spec): Spec {
     assumptions,
   };
 }
+
+/** One rule in one place: an assumption below the confidence floor must be flagged. */
+export function enforceAssumptionConfidence(spec: Spec): Spec {
+  const needsFlag = spec.assumptions.some(
+    (assumption) =>
+      assumption.confidence < MIN_ASSUMPTION_CONFIDENCE && !assumption.needs_confirmation,
+  );
+  if (!needsFlag) return spec;
+
+  return {
+    ...spec,
+    assumptions: spec.assumptions.map((assumption) =>
+      assumption.confidence < MIN_ASSUMPTION_CONFIDENCE && !assumption.needs_confirmation
+        ? { ...assumption, needs_confirmation: true }
+        : assumption,
+    ),
+  };
+}
+
+/**
+ * "Compile anyway": unanswered questions become flagged assumptions.
+ * Nothing is silently dropped; the user can see what was not answered.
+ */
+export function convertOpenQuestionsToAssumptions(spec: Spec): Spec {
+  if (spec.open_questions.length === 0) return spec;
+
+  const assumptions = [...spec.assumptions];
+  for (const question of spec.open_questions) {
+    assumptions.push({
+      id: `asm-${assumptions.length + 1}`,
+      statement: `Unanswered question: ${question.question}`,
+      confidence: 0.3,
+      needs_confirmation: true,
+    });
+  }
+
+  return {
+    ...spec,
+    open_questions: [],
+    assumptions,
+  };
+}

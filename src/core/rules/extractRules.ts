@@ -14,6 +14,7 @@ import {
   PRIORITY_SHOULD_PATTERNS,
   REQUEST_VERBS,
 } from './lexicon';
+import { detectRuleQuestions } from './clarifyRules';
 import { DEFAULT_ASSUMPTIONS } from './templates';
 import {
   capitalizeFirst,
@@ -196,6 +197,20 @@ export function extractWithRules(input: NormalizedInput, intentType: IntentType)
       id: 'q-1',
       question: 'What would you like to build or change? Please describe the outcome you want.',
       blocking: true,
+    });
+  }
+
+  // Curated pattern questions: missing choices, vague scope, contradictions.
+  for (const ruleQuestion of detectRuleQuestions(
+    input.text,
+    intentType,
+    { requirements, constraints },
+    input.clarifications,
+  )) {
+    open_questions.push({
+      id: `q-${open_questions.length + 1}`,
+      question: ruleQuestion.question,
+      blocking: ruleQuestion.blocking,
     });
   }
 
