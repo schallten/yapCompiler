@@ -1,0 +1,1 @@
+Introduce a feedback widget on the help page.

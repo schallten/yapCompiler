@@ -1,0 +1,9 @@
+{
+  "tags": [
+    "basic_ok"
+  ],
+  "intent_type": "test",
+  "must_retain": [
+    "Do not change the source code"
+  ]
+}

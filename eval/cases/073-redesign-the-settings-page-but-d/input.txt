@@ -1,0 +1,1 @@
+Redesign the settings page but do not change the UI.

@@ -1,0 +1,1 @@
+Use axios for requests. Do not add new dependencies.

@@ -1,0 +1,10 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "scope of dark mode"
+  ],
+  "intent_type": "feature"
+}

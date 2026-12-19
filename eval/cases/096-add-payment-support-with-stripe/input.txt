@@ -1,0 +1,1 @@
+Add payment support with Stripe and PayPal, choose the best one

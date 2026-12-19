@@ -1,0 +1,1 @@
+Add a favorites list to the dashboard.

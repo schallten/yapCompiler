@@ -1,0 +1,9 @@
+{
+  "tags": [
+    "basic_ok"
+  ],
+  "intent_type": "infra",
+  "must_retain": [
+    "Do not change the worker runtime"
+  ]
+}

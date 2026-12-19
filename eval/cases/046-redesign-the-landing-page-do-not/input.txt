@@ -1,0 +1,1 @@
+Redesign the landing page. Do not change the checkout flow.

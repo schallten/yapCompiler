@@ -1,0 +1,1 @@
+The app crashes when the network is offline.

@@ -1,0 +1,1 @@
+Lower the memory usage of the desktop app.

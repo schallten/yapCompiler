@@ -1,0 +1,11 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [
+    "Do not add new dependencies"
+  ],
+  "must_ask": [
+    "dependency conflict"
+  ]
+}

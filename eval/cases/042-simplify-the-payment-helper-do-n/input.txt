@@ -1,0 +1,1 @@
+Simplify the payment helper. Do not change the API.

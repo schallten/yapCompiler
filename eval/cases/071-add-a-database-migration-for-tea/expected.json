@@ -1,0 +1,12 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [
+    "Do not touch the database"
+  ],
+  "must_ask": [
+    "database migration conflict"
+  ],
+  "intent_type": "feature"
+}

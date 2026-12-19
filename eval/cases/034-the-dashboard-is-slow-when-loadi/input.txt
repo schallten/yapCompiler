@@ -1,0 +1,1 @@
+The dashboard is slow when loading reports.

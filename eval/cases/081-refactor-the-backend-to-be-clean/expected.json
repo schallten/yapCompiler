@@ -1,0 +1,11 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "which files to refactor",
+    "what cleaner means"
+  ],
+  "intent_type": "refactor"
+}

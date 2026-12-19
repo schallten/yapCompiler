@@ -1,0 +1,1 @@
+Update the UI for the account settings screen.

@@ -1,0 +1,1 @@
+Add a dark mode toggle to the settings page. Do not touch the database.

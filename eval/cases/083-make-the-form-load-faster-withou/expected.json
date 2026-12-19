@@ -1,0 +1,11 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "form speed target",
+    "database conflict"
+  ],
+  "intent_type": "performance"
+}

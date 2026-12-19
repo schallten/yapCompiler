@@ -1,0 +1,11 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "which bug",
+    "expected behavior"
+  ],
+  "intent_type": "bugfix"
+}

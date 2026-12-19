@@ -1,0 +1,11 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "what to optimize",
+    "target metric"
+  ],
+  "intent_type": "performance"
+}

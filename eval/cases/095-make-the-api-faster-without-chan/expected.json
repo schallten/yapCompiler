@@ -1,0 +1,10 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "api speed target"
+  ],
+  "intent_type": "performance"
+}

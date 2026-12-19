@@ -1,0 +1,1 @@
+Fix the glitchy animation in the sidebar.

@@ -1,0 +1,12 @@
+{
+  "prompt_version": "prompts-2",
+  "provider": "ollama",
+  "model": "seed-fixture",
+  "recorded_at": "2026-12-19T00:00:00.000Z",
+  "responses": [
+    "{\"intent_type\":\"refactor\"}",
+    "{\"goal\":\"Refactor the backend to be cleaner\",\"scope\":{\"include\":[\"the requested area\"],\"exclude\":[]},\"requirements\":[{\"statement\":\"Refactor the backend to be cleaner\",\"priority\":\"must\"}],\"constraints\":[],\"non_goals\":[],\"assumptions\":[{\"statement\":\"Assumed default for: which files to refactor\",\"confidence\":0.4,\"needs_confirmation\":true}],\"open_questions\":[{\"question\":\"Please clarify: which files to refactor?\",\"blocking\":true},{\"question\":\"Please clarify: what cleaner means?\",\"blocking\":false}]}",
+    "{\"tasks\":[{\"title\":\"Inspect the relevant code\",\"detail\":\"Find the code related to the request and note its conventions.\",\"priority\":\"high\"},{\"title\":\"Implement the requested change\",\"detail\":\"Apply the change described in the request and requirements.\",\"priority\":\"high\"},{\"title\":\"Verify the change\",\"detail\":\"Run the checks and confirm the acceptance criteria.\",\"priority\":\"medium\"}]}",
+    "{\"acceptance_criteria\":[{\"criterion\":\"The requested change works as described.\",\"verify\":\"manual\"},{\"criterion\":\"Existing checks still pass.\",\"verify\":\"test\"}],\"risks\":[{\"risk\":\"The change may miss an unclear requirement.\",\"mitigation\":\"Resolve the open questions before editing.\"}]}"
+  ]
+}

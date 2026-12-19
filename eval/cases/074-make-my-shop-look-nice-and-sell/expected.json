@@ -1,0 +1,10 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [],
+  "must_ask": [
+    "visual direction",
+    "sales goal"
+  ]
+}

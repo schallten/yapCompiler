@@ -1,0 +1,1 @@
+Enable two-factor authentication for admins.

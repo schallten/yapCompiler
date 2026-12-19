@@ -1,0 +1,12 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [
+    "Do not change the UI"
+  ],
+  "must_ask": [
+    "ui redesign conflict"
+  ],
+  "intent_type": "design"
+}

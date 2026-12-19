@@ -1,0 +1,1 @@
+Add a database column for discounts. Never touch the database.

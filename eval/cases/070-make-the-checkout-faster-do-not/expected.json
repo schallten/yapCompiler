@@ -1,0 +1,12 @@
+{
+  "tags": [
+    "requires_ai"
+  ],
+  "must_retain": [
+    "Do not touch the database"
+  ],
+  "must_ask": [
+    "checkout speed target"
+  ],
+  "intent_type": "performance"
+}

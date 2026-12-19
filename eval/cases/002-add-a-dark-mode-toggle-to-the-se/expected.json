@@ -1,0 +1,9 @@
+{
+  "tags": [
+    "basic_ok"
+  ],
+  "intent_type": "feature",
+  "must_retain": [
+    "Do not touch the database"
+  ]
+}

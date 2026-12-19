@@ -1,0 +1,1 @@
+Make the dashboard responsive on small screens.
