@@ -5,10 +5,18 @@ import { Button } from './ui/Button';
 
 interface HistorySidebarProps {
   specs: StoredSpec[];
+  specCount: number;
   activeId: string | null;
+  isBusy: boolean;
   onSelect: (spec: StoredSpec) => void;
   onNewYap: () => void;
+  onExportAll: () => void | Promise<void>;
+  onImport: () => void | Promise<void>;
+  onPrune: () => void | Promise<void>;
 }
+
+const STORAGE_WARNING_AT = 500;
+const PRUNE_KEEP = 400;
 
 function formatShortDate(isoDate: string): string {
   const date = new Date(isoDate);
@@ -18,9 +26,14 @@ function formatShortDate(isoDate: string): string {
 
 export function HistorySidebar({
   specs,
+  specCount,
   activeId,
+  isBusy,
   onSelect,
   onNewYap,
+  onExportAll,
+  onImport,
+  onPrune,
 }: HistorySidebarProps) {
   return (
     <aside className="flex w-[280px] shrink-0 flex-col border-r border-line bg-paper-deep/55">
@@ -79,7 +92,45 @@ export function HistorySidebar({
         )}
       </div>
 
-      <div className="border-t border-line px-5 py-3">
+      <div className="space-y-3 border-t border-line px-5 py-4">
+        {specCount >= STORAGE_WARNING_AT && (
+          <div className="rounded-lg border border-accent/30 bg-accent-soft/60 px-3 py-2 text-[11px] leading-relaxed text-ink">
+            <p>
+              You have {specCount} specs. Export a backup, then prune the oldest to keep the app
+              fast. Nothing is deleted without your click.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              onClick={() => void onPrune()}
+              disabled={isBusy}
+            >
+              Prune to newest {PRUNE_KEEP}
+            </Button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => void onExportAll()}
+            disabled={isBusy || specCount === 0}
+          >
+            Export all
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => void onImport()}
+            disabled={isBusy}
+          >
+            Import
+          </Button>
+        </div>
         <p className="text-[11px] leading-relaxed text-ink-soft">
           Local-first. Everything stays on this device.
         </p>

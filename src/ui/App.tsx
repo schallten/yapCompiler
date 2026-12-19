@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { listSpecs, saveSpec, type StoredSpec } from '../adapters/db/specs';
+import {
+  countSpecs,
+  exportAllSpecs,
+  importSpecs,
+  listSpecs,
+  pruneSpecs,
+  saveSpec,
+  updateSpecEdit,
+  type StoredSpec,
+} from '../adapters/db/specs';
 import { setSetting } from '../adapters/db/settings';
+import { pickTextFile, saveTextFile } from '../adapters/files';
 import { detectEnvironment } from '../adapters/onboarding';
 import { createProviderForMode } from '../adapters/providers';
 import {
@@ -12,7 +22,7 @@ import {
   type LocalConfig,
 } from '../adapters/providers/config';
 import type { OllamaProbeResult } from '../adapters/providers/ollamaProbe';
-import type { Spec } from '../core/ir';
+import { parseSpec, type Spec } from '../core/ir';
 import { compile } from '../core/pipeline';
 import type { Clarification, Mode } from '../core/pipeline/types';
 import { AbortedError, ModelOutputError, type Provider } from '../core/ports';
@@ -55,6 +65,10 @@ export function App() {
   const [errorState, setErrorState] = useState<CompileErrorState | null>(null);
   const [upgradeDismissed, setUpgradeDismissed] = useState(false);
   const [diff, setDiff] = useState<SpecDiff | null>(null);
+  const [renderTarget, setRenderTarget] = useState<RenderTarget>('markdown');
+  const [specCount, setSpecCount] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -70,6 +84,9 @@ export function App() {
         setSavedKeyPresets(detection.savedKeyPresets);
         setUpgradeDismissed(detection.upgradeDismissed);
         setSpecs(detection.savedSpecs);
+        setSpecCount(
+          await countSpecs().catch(() => detection.savedSpecs.length),
+        );
         setPhase(detection.onboardingComplete ? 'app' : 'onboarding');
       } catch (error) {
         if (cancelled) return;
@@ -266,7 +283,10 @@ export function App() {
       setSpecs(updatedSpecs);
       setActiveSpec(record);
       setRenderedOutput(result.rendered);
+      setRenderTarget(result.target);
+      setNotice(null);
       setDiff(options?.previousSpec ? diffSpecs(options.previousSpec, result.spec) : null);
+      void countSpecs().then(setSpecCount).catch(() => undefined);
     } catch (error) {
       if (error instanceof AbortedError) {
         // The user cancelled; keep the input untouched and show no error.
@@ -369,6 +389,7 @@ export function App() {
         updatedRecord.edited_output ??
           renderSpec(updatedIr, updatedRecord.edited_target ?? 'markdown'),
       );
+      setRenderTarget(updatedRecord.edited_target ?? 'markdown');
       setDiff(null);
     } catch (error) {
       setErrorState({
@@ -379,14 +400,192 @@ export function App() {
     }
   }
 
+  function handleTargetChange(nextTarget: RenderTarget) {
+    if (!activeSpec) return;
+    setRenderTarget(nextTarget);
+    setRenderedOutput(
+      activeSpec.edited_target === nextTarget && activeSpec.edited_output
+        ? activeSpec.edited_output
+        : renderSpec(activeSpec.ir, nextTarget),
+    );
+  }
+
+  async function handleSaveEdit(text: string) {
+    if (!activeSpec) return;
+    try {
+      await updateSpecEdit(activeSpec.id, text, renderTarget);
+      const updatedRecord: StoredSpec = {
+        ...activeSpec,
+        user_edited: true,
+        edited_output: text,
+        edited_target: renderTarget,
+      };
+      setActiveSpec(updatedRecord);
+      setSpecs((current) =>
+        current.map((spec) => (spec.id === updatedRecord.id ? updatedRecord : spec)),
+      );
+      setRenderedOutput(text);
+      setNotice('Saved your edit.');
+    } catch (error) {
+      setErrorState({
+        title: 'Could not save the edit',
+        message: getErrorMessage(error, 'Could not save the edit.'),
+        canFallbackToBasic: false,
+      });
+    }
+  }
+
+  async function handleExportAll() {
+    setIsBusy(true);
+    try {
+      const allSpecs = await exportAllSpecs();
+      const stamp = new Date().toISOString().slice(0, 10);
+      const payload = JSON.stringify(
+        { version: 1, exported_at: new Date().toISOString(), specs: allSpecs },
+        null,
+        2,
+      );
+      const saved = await saveTextFile(`yapcompiler-export-${stamp}.json`, payload);
+      if (saved) {
+        setNotice(`Exported ${allSpecs.length} specs.`);
+      }
+    } catch (error) {
+      setErrorState({
+        title: 'Export failed',
+        message: getErrorMessage(error, 'Export failed.'),
+        canFallbackToBasic: false,
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleImport() {
+    setIsBusy(true);
+    try {
+      const text = await pickTextFile();
+      if (!text) return;
+
+      const parsed = JSON.parse(text) as unknown;
+      const rawSpecs = Array.isArray(parsed)
+        ? parsed
+        : (parsed as { specs?: unknown } | null)?.specs;
+      if (!Array.isArray(rawSpecs)) {
+        throw new Error('The file does not contain a YapCompiler spec list.');
+      }
+
+      const records: StoredSpec[] = [];
+      for (const raw of rawSpecs) {
+        if (typeof raw !== 'object' || raw === null) continue;
+        const item = raw as Record<string, unknown>;
+        if (
+          typeof item.id !== 'string' ||
+          typeof item.input_text !== 'string' ||
+          (item.mode !== 'basic' && item.mode !== 'local' && item.mode !== 'byok')
+        ) {
+          continue;
+        }
+
+        let ir: Spec;
+        try {
+          ir = parseSpec(item.ir);
+        } catch {
+          continue;
+        }
+
+        const rawEditedTarget = item.edited_target;
+        const editedTarget: RenderTarget | undefined =
+          rawEditedTarget === 'markdown' ||
+          rawEditedTarget === 'claude-code' ||
+          rawEditedTarget === 'codex' ||
+          rawEditedTarget === 'json'
+            ? rawEditedTarget
+            : undefined;
+
+        const rawClarifications = Array.isArray(item.clarifications) ? item.clarifications : [];
+        const clarifications = rawClarifications
+          .filter(
+            (entry): entry is { question: string; answer: string } =>
+              typeof entry === 'object' &&
+              entry !== null &&
+              typeof (entry as Record<string, unknown>).question === 'string' &&
+              typeof (entry as Record<string, unknown>).answer === 'string',
+          )
+          .map((entry) => ({ question: entry.question, answer: entry.answer }));
+
+        records.push({
+          id: item.id,
+          created_at:
+            typeof item.created_at === 'string' ? item.created_at : new Date().toISOString(),
+          ir,
+          input_text: item.input_text,
+          mode: item.mode,
+          provider: typeof item.provider === 'string' ? item.provider : undefined,
+          model: typeof item.model === 'string' ? item.model : undefined,
+          prompt_version:
+            typeof item.prompt_version === 'string' ? item.prompt_version : undefined,
+          user_edited: Boolean(item.user_edited),
+          edited_output: typeof item.edited_output === 'string' ? item.edited_output : undefined,
+          edited_target: editedTarget,
+          clarifications,
+        });
+      }
+
+      if (records.length === 0) {
+        throw new Error('No valid specs were found in the file.');
+      }
+
+      const result = await importSpecs(records);
+      const updatedSpecs = await listSpecs(100);
+      setSpecs(updatedSpecs);
+      setSpecCount(await countSpecs().catch(() => updatedSpecs.length));
+      setErrorState(null);
+      setNotice(`Imported ${result.added} specs (${result.skipped} already existed).`);
+    } catch (error) {
+      setErrorState({
+        title: 'Import failed',
+        message: getErrorMessage(error, 'Import failed.'),
+        canFallbackToBasic: false,
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handlePrune() {
+    setIsBusy(true);
+    try {
+      const removed = await pruneSpecs(400);
+      const updatedSpecs = await listSpecs(100);
+      setSpecs(updatedSpecs);
+      setSpecCount(await countSpecs().catch(() => updatedSpecs.length));
+      if (activeSpec && !updatedSpecs.some((spec) => spec.id === activeSpec.id)) {
+        setActiveSpec(null);
+        setRenderedOutput('');
+        setDiff(null);
+      }
+      setNotice(`Pruned ${removed} old specs. Kept the newest 400.`);
+    } catch (error) {
+      setErrorState({
+        title: 'Prune failed',
+        message: getErrorMessage(error, 'Prune failed.'),
+        canFallbackToBasic: false,
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
   function handleSelectSpec(spec: StoredSpec) {
     const nextTarget: RenderTarget = spec.edited_target ?? 'markdown';
     setActiveSpec(spec);
     setInputText(spec.input_text);
     setRenderedOutput(spec.edited_output ?? renderSpec(spec.ir, nextTarget));
+    setRenderTarget(nextTarget);
     setErrorState(null);
     setModeMenuOpen(false);
     setDiff(null);
+    setNotice(null);
   }
 
   function handleNewYap() {
@@ -396,6 +595,7 @@ export function App() {
     setErrorState(null);
     setModeMenuOpen(false);
     setDiff(null);
+    setNotice(null);
   }
 
   function handleDismissUpgrade() {
@@ -431,9 +631,14 @@ export function App() {
     <div className="flex h-screen overflow-hidden">
       <HistorySidebar
         specs={specs}
+        specCount={specCount}
         activeId={activeSpec?.id ?? null}
+        isBusy={isBusy}
         onSelect={handleSelectSpec}
         onNewYap={handleNewYap}
+        onExportAll={handleExportAll}
+        onImport={handleImport}
+        onPrune={handlePrune}
       />
 
       <main className="flex-1 overflow-y-auto">
@@ -462,6 +667,19 @@ export function App() {
             onDismissUpgrade={handleDismissUpgrade}
           />
 
+          {notice && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-moss/30 bg-moss-soft px-3 py-2 text-xs text-moss">
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="shrink-0 font-mono text-[10px] uppercase tracking-wide underline-offset-2 hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {errorState && (
             <ErrorPanel
               title={errorState.title}
@@ -487,8 +705,11 @@ export function App() {
             <OutputPanel
               record={activeSpec}
               rendered={renderedOutput}
+              target={renderTarget}
               aiMode={activeAiMode}
               isCompiling={isCompiling}
+              onTargetChange={handleTargetChange}
+              onSaveEdit={(text) => void handleSaveEdit(text)}
               onRecompileWithAi={() => void handleRecompileWithAi(activeSpec)}
             />
           )}

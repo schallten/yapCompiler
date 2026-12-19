@@ -1,13 +1,35 @@
 import type { Spec } from '../ir';
+import { fitSpecToBudget, DEFAULT_TOKEN_BUDGET } from './budget';
+import { renderClaudeCode } from './claudeCode';
+import { renderCodex } from './codex';
 import { renderMarkdown } from './markdown';
 
 export type RenderTarget = 'markdown' | 'claude-code' | 'codex' | 'json';
 
+/** JSON is the IR verbatim, with no trimming. */
+export function renderJson(spec: Spec): string {
+  return JSON.stringify(spec, null, 2);
+}
+
 /** Stage 7 — pure rendering. Never calls a model. */
-export function renderSpec(spec: Spec, target: RenderTarget = 'markdown'): string {
-  if (target === 'markdown') {
-    return renderMarkdown(spec);
+export function renderSpec(
+  spec: Spec,
+  target: RenderTarget = 'markdown',
+  maxTokens: number = DEFAULT_TOKEN_BUDGET,
+): string {
+  if (target === 'json') {
+    return renderJson(spec);
   }
 
-  throw new Error(`Unsupported export target: ${target}`);
+  if (target === 'markdown') {
+    return fitSpecToBudget(spec, renderMarkdown, maxTokens);
+  }
+  if (target === 'claude-code') {
+    return fitSpecToBudget(spec, renderClaudeCode, maxTokens);
+  }
+  if (target === 'codex') {
+    return fitSpecToBudget(spec, renderCodex, maxTokens);
+  }
+
+  throw new Error(`Unsupported export target: ${String(target)}`);
 }
