@@ -7,6 +7,8 @@ export interface HttpRequest {
   url: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Base64-encoded binary body, for example multipart audio uploads. */
+  bodyBase64?: string;
   timeoutMs?: number;
 }
 
@@ -31,10 +33,20 @@ export async function httpRequest(request: HttpRequest): Promise<HttpResponse> {
       : undefined;
 
   try {
+    let body: BodyInit | undefined = request.body;
+    if (request.bodyBase64 !== undefined) {
+      const binary = atob(request.bodyBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      body = bytes;
+    }
+
     const response = await fetch(request.url, {
       method: request.method,
       headers: request.headers,
-      body: request.body,
+      body,
       signal: controller.signal,
     });
     return { status: response.status, body: await response.text() };

@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use base64::Engine;
+
 use serde::{Deserialize, Serialize};
 use tauri::Emitter;
 use tauri_plugin_sql::{Migration, MigrationKind};
@@ -15,6 +17,7 @@ struct HttpRequest {
     url: String,
     headers: Option<HashMap<String, String>>,
     body: Option<String>,
+    body_base64: Option<String>,
     timeout_ms: Option<u64>,
 }
 
@@ -40,7 +43,12 @@ async fn http_request(request: HttpRequest) -> Result<HttpResponse, String> {
             builder = builder.header(&name, value);
         }
     }
-    if let Some(body) = request.body {
+    if let Some(body_base64) = request.body_base64 {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(body_base64.as_bytes())
+            .map_err(|error| format!("Invalid base64 request body: {error}"))?;
+        builder = builder.body(bytes);
+    } else if let Some(body) = request.body {
         builder = builder.body(body);
     }
 

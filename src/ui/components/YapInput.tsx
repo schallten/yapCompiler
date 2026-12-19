@@ -1,6 +1,8 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { ByokConfig } from '../../adapters/providers/config';
 import type { Mode } from '../../core/pipeline/types';
 import { Button } from './ui/Button';
+import { VoiceInput } from './VoiceInput';
 
 interface YapInputProps {
   value: string;
@@ -9,6 +11,7 @@ interface YapInputProps {
   onCancel: () => void;
   isCompiling: boolean;
   mode: Mode;
+  byok?: ByokConfig;
   modeChip: ReactNode;
   upgradeDismissed: boolean;
   onDismissUpgrade: () => void;
@@ -21,6 +24,7 @@ export function YapInput({
   onCancel,
   isCompiling,
   mode,
+  byok,
   modeChip,
   upgradeDismissed,
   onDismissUpgrade,
@@ -35,7 +39,7 @@ export function YapInput({
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-white/55 p-6 shadow-[0_2px_0_0_var(--color-line)]">
+    <section className="rounded-xl border border-line bg-panel p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent">
@@ -53,7 +57,7 @@ export function YapInput({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Type it like you'd say it out loud. e.g. Add a dark mode to the settings page, but don't touch the database."
-        className="mt-4 min-h-[170px] w-full resize-y rounded-xl border border-line bg-paper/70 p-4 text-[16px] leading-relaxed text-ink placeholder:text-ink-soft/55 focus:border-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
+        className="mt-4 min-h-[170px] w-full resize-y rounded-xl border border-line bg-paper p-4 text-[16px] leading-relaxed text-ink placeholder:text-ink-soft/55 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
         spellCheck
       />
 
@@ -70,24 +74,32 @@ export function YapInput({
         </div>
       )}
 
-      <div className="mt-4 flex items-center justify-between gap-4">
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <p className="font-mono text-[11px] text-ink-soft">
           {isCompiling ? 'Working… you can cancel anytime.' : 'Ctrl/⌘ + Enter to compile'}
         </p>
-        {isCompiling ? (
-          <Button variant="outline" size="lg" onClick={onCancel} className="min-w-[132px]">
-            Cancel
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            onClick={onCompile}
-            disabled={!value.trim()}
-            className="min-w-[132px]"
-          >
-            Compile →
-          </Button>
-        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <VoiceInput
+            value={value}
+            onChange={onChange}
+            disabled={isCompiling}
+            byok={byok}
+          />
+          {isCompiling ? (
+            <Button variant="outline" size="lg" onClick={onCancel} className="min-w-[132px]">
+              Cancel
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              onClick={onCompile}
+              disabled={!value.trim()}
+              className="min-w-[132px]"
+            >
+              Compile →
+            </Button>
+          )}
+        </div>
       </div>
     </section>
   );

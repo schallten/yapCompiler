@@ -70,7 +70,7 @@ export function Onboarding({
         )}
 
         {step === 'welcome' ? (
-          <div className="rounded-3xl border border-line bg-white/55 p-10 shadow-[0_3px_0_0_var(--color-line)]">
+          <div className="rounded-2xl border border-line bg-panel p-10">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
               Stop prompt engineering. Start yapping.
             </p>
@@ -86,7 +86,7 @@ export function Onboarding({
             </Button>
           </div>
         ) : (
-          <div className="rounded-3xl border border-line bg-white/55 p-8 shadow-[0_3px_0_0_var(--color-line)] sm:p-10">
+          <div className="rounded-2xl border border-line bg-panel p-8 sm:p-10">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
               Step 2 of 3
             </p>
@@ -100,8 +100,8 @@ export function Onboarding({
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               <div
                 className={cn(
-                  'flex flex-col rounded-2xl border-2 bg-paper p-5 transition-colors',
-                  selected === 'basic' ? 'border-ink' : 'border-line',
+                  'flex flex-col rounded-xl border-2 bg-paper p-5 transition-colors',
+                  selected === 'basic' ? 'border-accent' : 'border-line',
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -124,8 +124,8 @@ export function Onboarding({
 
               <div
                 className={cn(
-                  'flex flex-col rounded-2xl border-2 bg-paper p-5 transition-colors',
-                  selected === 'local' ? 'border-ink' : 'border-line',
+                  'flex flex-col rounded-xl border-2 bg-paper p-5 transition-colors',
+                  selected === 'local' ? 'border-accent' : 'border-line',
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -161,8 +161,8 @@ export function Onboarding({
 
               <div
                 className={cn(
-                  'flex flex-col rounded-2xl border-2 bg-paper p-5 transition-colors',
-                  selected === 'byok' ? 'border-ink' : 'border-line',
+                  'flex flex-col rounded-xl border-2 bg-paper p-5 transition-colors',
+                  selected === 'byok' ? 'border-accent' : 'border-line',
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -191,7 +191,7 @@ export function Onboarding({
             </div>
 
             {selected === 'local' && (
-              <div className="mt-4 rounded-2xl border border-ink bg-paper p-5">
+              <div className="mt-4 rounded-xl border border-accent/50 bg-paper p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <ModeBadge mode="local" />
@@ -215,7 +215,7 @@ export function Onboarding({
             )}
 
             {selected === 'byok' && (
-              <div className="mt-4 rounded-2xl border border-ink bg-paper p-5">
+              <div className="mt-4 rounded-xl border border-accent/50 bg-paper p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <ModeBadge mode="byok" />

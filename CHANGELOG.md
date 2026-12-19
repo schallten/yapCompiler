@@ -21,3 +21,6 @@ All notable changes to YapCompiler are recorded here. This project follows
 - SQLite history with JSON export, import merge, and a storage warning with manual prune at 500
   specs.
 - Eval harness with 100 cases, a basic gate, a replay gate, and a transcript recorder.
+- Voice input: live speech recognition when the webview supports it, or microphone recording
+  transcribed with an OpenAI-compatible Whisper key.
+- Dark, editor-style UI theme.

@@ -108,7 +108,7 @@ export function ByokSetupPanel({
   }
 
   const inputClasses =
-    'h-9 w-full rounded-lg border border-line bg-paper px-3 text-sm text-ink placeholder:text-ink-soft/60 focus:border-ink focus:outline-none focus:ring-2 focus:ring-accent/20';
+    'h-9 w-full rounded-lg border border-line bg-paper px-3 text-sm text-ink placeholder:text-ink-soft/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20';
 
   return (
     <div className="space-y-3">

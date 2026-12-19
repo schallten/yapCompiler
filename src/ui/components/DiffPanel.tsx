@@ -14,7 +14,7 @@ const KIND_STYLE: Record<SpecDiffEntry['kind'], { symbol: string; className: str
 /** Shows exactly what a clarification answer changed in the spec. */
 export function DiffPanel({ diff }: DiffPanelProps) {
   return (
-    <section className="mt-6 rounded-2xl border border-line bg-white/55 px-6 py-5 shadow-[0_2px_0_0_var(--color-line)]">
+    <section className="mt-6 rounded-xl border border-line bg-panel px-6 py-5">
       <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent">
         Recompile result
       </p>

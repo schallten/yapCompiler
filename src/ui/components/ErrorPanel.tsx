@@ -31,7 +31,7 @@ export function ErrorPanel({
           <p className="font-mono text-[10px] uppercase tracking-wide text-ink-soft">
             Raw model output
           </p>
-          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-danger/20 bg-paper/70 p-3 font-mono text-xs leading-relaxed text-ink">
+          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-danger/20 bg-paper p-3 font-mono text-xs leading-relaxed text-ink">
             {rawText}
           </pre>
         </div>

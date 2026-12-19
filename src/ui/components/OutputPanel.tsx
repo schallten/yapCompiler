@@ -84,7 +84,7 @@ export function OutputPanel({
     : 'Connect a local model or API key from the mode chip first';
 
   return (
-    <section className="mt-8 rounded-2xl border border-line bg-white/55 shadow-[0_2px_0_0_var(--color-line)]">
+    <section className="mt-8 rounded-xl border border-line bg-panel">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
         <div className="flex items-center gap-3">
           <ModeBadge mode={record.mode} />
@@ -122,7 +122,7 @@ export function OutputPanel({
               className={cn(
                 'rounded-md px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors disabled:opacity-50',
                 target === item.id && !editing
-                  ? 'bg-ink text-paper'
+                  ? 'bg-accent text-white'
                   : 'text-ink-soft hover:bg-paper-deep hover:text-ink',
               )}
             >
@@ -155,7 +155,7 @@ export function OutputPanel({
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleEditKeyDown}
-              className="min-h-[320px] w-full resize-y rounded-lg border border-ink bg-paper/70 p-3 font-mono text-[12.5px] leading-relaxed text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
+              className="min-h-[320px] w-full resize-y rounded-lg border border-accent/50 bg-paper p-3 font-mono text-[12.5px] leading-relaxed text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               spellCheck={false}
             />
             <p className="mt-2 font-mono text-[10px] uppercase tracking-wide text-ink-soft">

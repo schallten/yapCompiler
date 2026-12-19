@@ -139,7 +139,7 @@ export function LocalSetupPanel({
             value={pullModel}
             onChange={(event) => setPullModel(event.target.value)}
             disabled={isPulling}
-            className="h-8 rounded-lg border border-line bg-paper px-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+            className="h-8 rounded-lg border border-line bg-paper px-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
           >
             {SUGGESTED_OLLAMA_MODELS.map((modelName) => (
               <option key={modelName} value={modelName}>
@@ -191,7 +191,7 @@ export function LocalSetupPanel({
         <select
           value={selectedModel}
           onChange={(event) => setSelectedModel(event.target.value)}
-          className="h-8 max-w-[220px] rounded-lg border border-line bg-paper px-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+          className="h-8 max-w-[220px] rounded-lg border border-line bg-paper px-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
         >
           {probe.models.map((modelName) => (
             <option key={modelName} value={modelName}>

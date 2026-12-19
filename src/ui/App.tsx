@@ -650,6 +650,7 @@ export function App() {
             onCancel={handleCancelCompile}
             isCompiling={isCompiling}
             mode={activeMode}
+            byok={modeConfig.byok}
             modeChip={
               <ModeChip
                 mode={activeMode}

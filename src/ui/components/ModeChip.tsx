@@ -57,7 +57,7 @@ export function ModeChip({
         onClick={() => onOpenChange(!open)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-2.5 py-1 transition-colors hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-2.5 py-1 transition-colors hover:border-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <ModeBadge mode={mode} />
         <span className="text-[10px] text-ink-soft">▾</span>

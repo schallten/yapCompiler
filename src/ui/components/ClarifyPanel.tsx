@@ -32,7 +32,7 @@ export function ClarifyPanel({
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-accent/40 bg-white/60 px-6 py-5 shadow-[0_2px_0_0_var(--color-line)]">
+    <section className="mt-6 rounded-xl border border-accent/40 bg-panel px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent">
@@ -75,7 +75,7 @@ export function ClarifyPanel({
               }
               rows={2}
               placeholder="Type your answer, or leave it empty."
-              className="mt-2 w-full resize-y rounded-lg border border-line bg-paper/70 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/55 focus:border-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
+              className="mt-2 w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft/55 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </li>
         ))}

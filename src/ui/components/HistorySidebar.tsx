@@ -36,7 +36,7 @@ export function HistorySidebar({
   onPrune,
 }: HistorySidebarProps) {
   return (
-    <aside className="flex w-[280px] shrink-0 flex-col border-r border-line bg-paper-deep/55">
+    <aside className="flex w-[280px] shrink-0 flex-col border-r border-line bg-paper-deep">
       <div className="border-b border-line px-5 py-5">
         <div className="flex items-baseline gap-1.5">
           <span className="font-display text-2xl font-semibold tracking-tight">YapCompiler</span>
@@ -69,8 +69,8 @@ export function HistorySidebar({
                   className={cn(
                     'w-full rounded-lg border px-3 py-2.5 text-left transition-colors',
                     spec.id === activeId
-                      ? 'border-accent/50 bg-white/75'
-                      : 'border-transparent hover:border-line hover:bg-white/40',
+                      ? 'border-accent/60 bg-accent-soft'
+                      : 'border-transparent hover:border-line hover:bg-panel',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
