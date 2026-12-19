@@ -19,7 +19,7 @@ export async function classifyStage(
     provider,
     messages: buildClassifyMessages(input.text, input.clarifications),
     schema: classifyResponseSchema,
-    maxTokens: 120,
+    maxTokens: 300,
     signal: context.signal,
   });
 

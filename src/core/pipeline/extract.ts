@@ -24,7 +24,7 @@ export async function extractStage(
     provider,
     messages: buildExtractMessages(input.text, input.clarifications),
     schema: extractResponseSchema,
-    maxTokens: 1800,
+    maxTokens: 2400,
     signal: context.signal,
   });
 

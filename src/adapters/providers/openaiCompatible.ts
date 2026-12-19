@@ -14,10 +14,47 @@ export interface OpenAiCompatibleConfig {
   label?: string;
 }
 
+interface ChatContentPart {
+  type?: string;
+  text?: string;
+}
+
 interface ChatCompletionResponse {
-  choices?: Array<{ message?: { content?: string | null } }>;
+  choices?: Array<{
+    finish_reason?: string | null;
+    message?: {
+      content?: string | Array<ChatContentPart> | null;
+      refusal?: string | null;
+      reasoning?: string | null;
+    };
+  }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
   error?: { message?: string } | string;
+}
+
+function extractMessageText(content: string | Array<ChatContentPart> | null | undefined): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+      .join('')
+      .trim();
+  }
+  return '';
+}
+
+function describeEmptyResponse(parsed: ChatCompletionResponse): string {
+  const choice = parsed.choices?.[0];
+  const details: string[] = [];
+  if (choice?.finish_reason) details.push(`finish reason: ${choice.finish_reason}`);
+  if (choice?.message?.refusal) details.push(`refusal: ${choice.message.refusal}`);
+  if (choice?.message?.reasoning) {
+    details.push('the model only returned reasoning text and no answer');
+  }
+  const errorValue = parsed.error;
+  if (typeof errorValue === 'string') details.push(errorValue);
+  else if (errorValue && typeof errorValue.message === 'string') details.push(errorValue.message);
+  return details.length > 0 ? ` (${details.join('; ')})` : '';
 }
 
 interface ModelsResponse {
@@ -94,6 +131,7 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
       };
 
       let response = await sendJson('/chat/completions', bodyWithSchema, request.signal);
+      let useJsonObjectFallback = false;
 
       // Some OpenAI-compatible servers don't support json_schema. Try json_object once.
       if (
@@ -106,16 +144,39 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
           response_format: { type: 'json_object' },
         };
         response = await sendJson('/chat/completions', bodyWithJsonObject, request.signal);
+        useJsonObjectFallback = true;
       }
 
       if (response.status < 200 || response.status >= 300) {
         throw providerHttpError(label, response.status, response.body, config.apiKey);
       }
 
-      const parsed = parseJsonBody<ChatCompletionResponse>(response.body, label);
-      const text = parsed.choices?.[0]?.message?.content;
-      if (typeof text !== 'string' || text.length === 0) {
-        throw new Error(`${label} returned an empty response.`);
+      let parsed = parseJsonBody<ChatCompletionResponse>(response.body, label);
+      if (parsed.error) {
+        const detail = describeEmptyResponse(parsed).replace(/^ \(|\)$/g, '');
+        throw new Error(`${label} error: ${detail || 'request failed'}`);
+      }
+
+      let text = extractMessageText(parsed.choices?.[0]?.message?.content);
+
+      // Reasoning models can spend every output token on reasoning and return no text.
+      // Retry once with a larger output budget before failing.
+      if (!text && parsed.choices?.[0]?.finish_reason === 'length' && request.maxTokens < 4096) {
+        const largerBody: Record<string, unknown> = {
+          ...(useJsonObjectFallback ? { ...baseBody, response_format: { type: 'json_object' } } : bodyWithSchema),
+          max_tokens: Math.min(4096, request.maxTokens * 3),
+        };
+        response = await sendJson('/chat/completions', largerBody, request.signal);
+        if (response.status >= 200 && response.status < 300) {
+          parsed = parseJsonBody<ChatCompletionResponse>(response.body, label);
+          text = extractMessageText(parsed.choices?.[0]?.message?.content);
+        }
+      }
+
+      if (!text) {
+        throw new Error(
+          `${label} returned an empty response${describeEmptyResponse(parsed)}. Try a non-reasoning model, or raise the token limit.`,
+        );
       }
 
       return {

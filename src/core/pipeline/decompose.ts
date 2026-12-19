@@ -29,7 +29,7 @@ export async function decomposeStage(
       context.clarifications,
     ),
     schema: decomposeResponseSchema,
-    maxTokens: 1400,
+    maxTokens: 2000,
     signal: context.signal,
   });
 

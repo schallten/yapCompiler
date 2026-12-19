@@ -31,7 +31,7 @@ export async function deriveStage(
       context.sourceText ?? extraction.goal,
     ),
     schema: deriveResponseSchema,
-    maxTokens: 1200,
+    maxTokens: 1600,
     signal: context.signal,
   });
 
