@@ -1,0 +1,12 @@
+# private planning docs
+plan.md
+final_plan.md
+
+# deps / build
+node_modules/
+dist/
+target/
+
+# env / secrets
+.env*
+!.env.example
