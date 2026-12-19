@@ -10,3 +10,18 @@ target/
 # env / secrets
 .env*
 !.env.example
+
+# local databases and logs
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
