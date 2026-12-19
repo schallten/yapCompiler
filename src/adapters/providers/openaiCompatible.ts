@@ -65,6 +65,28 @@ function looksLikeResponseFormatRejection(body: string): boolean {
   return /response_format|json_schema|json_object|structured/i.test(body);
 }
 
+function looksLikeReasoningRejection(body: string): boolean {
+  return /reasoning/i.test(body) && /(mandatory|not supported|unsupported|invalid|cannot|reject)/i.test(body);
+}
+
+function buildCompletionBody(
+  base: Record<string, unknown>,
+  jsonSchema: Record<string, unknown> | undefined,
+  jsonObjectOnly = false,
+): Record<string, unknown> {
+  if (!jsonSchema) return base;
+  if (jsonObjectOnly) {
+    return { ...base, response_format: { type: 'json_object' } };
+  }
+  return {
+    ...base,
+    response_format: {
+      type: 'json_schema',
+      json_schema: { name: 'response', schema: jsonSchema },
+    },
+  };
+}
+
 export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): Provider {
   const label = config.label ?? 'OpenAI-compatible provider';
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
@@ -111,6 +133,7 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
     },
 
     async complete(request: CompletionRequest): Promise<CompletionResult> {
+      const isOpenRouter = /openrouter\.ai/i.test(baseUrl);
       const baseBody: Record<string, unknown> = {
         model: config.model,
         messages: request.messages,
@@ -118,19 +141,32 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
         max_tokens: request.maxTokens,
       };
 
-      const bodyWithSchema: Record<string, unknown> = {
-        ...baseBody,
-        ...(request.jsonSchema
-          ? {
-              response_format: {
-                type: 'json_schema',
-                json_schema: { name: 'response', schema: request.jsonSchema },
-              },
-            }
-          : {}),
-      };
+      // OpenRouter models can reason before answering. Ask for no reasoning so the
+      // output budget goes to the JSON answer. Some models force reasoning, so we
+      // retry without this field if the request is rejected.
+      let activeBase: Record<string, unknown> = isOpenRouter
+        ? { ...baseBody, reasoning: { effort: 'none' } }
+        : baseBody;
 
-      let response = await sendJson('/chat/completions', bodyWithSchema, request.signal);
+      let response = await sendJson(
+        '/chat/completions',
+        buildCompletionBody(activeBase, request.jsonSchema),
+        request.signal,
+      );
+
+      if (
+        isOpenRouter &&
+        (response.status === 400 || response.status === 422) &&
+        looksLikeReasoningRejection(response.body)
+      ) {
+        activeBase = baseBody;
+        response = await sendJson(
+          '/chat/completions',
+          buildCompletionBody(activeBase, request.jsonSchema),
+          request.signal,
+        );
+      }
+
       let useJsonObjectFallback = false;
 
       // Some OpenAI-compatible servers don't support json_schema. Try json_object once.
@@ -139,11 +175,11 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
         (response.status === 400 || response.status === 422) &&
         looksLikeResponseFormatRejection(response.body)
       ) {
-        const bodyWithJsonObject = {
-          ...baseBody,
-          response_format: { type: 'json_object' },
-        };
-        response = await sendJson('/chat/completions', bodyWithJsonObject, request.signal);
+        response = await sendJson(
+          '/chat/completions',
+          buildCompletionBody(activeBase, request.jsonSchema, true),
+          request.signal,
+        );
         useJsonObjectFallback = true;
       }
 
@@ -163,7 +199,7 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
       // Retry once with a larger output budget before failing.
       if (!text && parsed.choices?.[0]?.finish_reason === 'length' && request.maxTokens < 4096) {
         const largerBody: Record<string, unknown> = {
-          ...(useJsonObjectFallback ? { ...baseBody, response_format: { type: 'json_object' } } : bodyWithSchema),
+          ...buildCompletionBody(activeBase, request.jsonSchema, useJsonObjectFallback),
           max_tokens: Math.min(4096, request.maxTokens * 3),
         };
         response = await sendJson('/chat/completions', largerBody, request.signal);

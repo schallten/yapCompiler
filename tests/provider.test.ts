@@ -116,3 +116,79 @@ describe('openai-compatible empty response handling', () => {
     expect(result.text).toBe('{"intent_type":"bugfix"}');
   });
 });
+
+describe('openrouter reasoning control', () => {
+  test('sends reasoning effort none for OpenRouter only', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return jsonResponse({
+        choices: [{ finish_reason: 'stop', message: { content: '{"intent_type":"feature"}' } }],
+      });
+    }) as typeof fetch;
+
+    const openRouter = createOpenAiCompatibleProvider({
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: 'sk-test-key-12345678',
+      model: 'openrouter/free',
+      label: 'OpenRouter',
+    });
+    await openRouter.complete({
+      messages: [{ role: 'user', content: 'hi' }],
+      temperature: 0,
+      maxTokens: 100,
+      signal: new AbortController().signal,
+    });
+    expect(bodies[0].reasoning).toEqual({ effort: 'none' });
+
+    const openai = createOpenAiCompatibleProvider({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test-key-12345678',
+      model: 'gpt-4o-mini',
+    });
+    await openai.complete({
+      messages: [{ role: 'user', content: 'hi' }],
+      temperature: 0,
+      maxTokens: 100,
+      signal: new AbortController().signal,
+    });
+    expect(bodies[1].reasoning).toBeUndefined();
+  });
+
+  test('retries without the reasoning field when a model requires reasoning', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (bodies.length === 1) {
+        return new Response(
+          JSON.stringify({
+            error: { message: 'reasoning effort none is not supported for this mandatory reasoning model' },
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return jsonResponse({
+        choices: [{ finish_reason: 'stop', message: { content: '{"intent_type":"bugfix"}' } }],
+      });
+    }) as typeof fetch;
+
+    const provider = createOpenAiCompatibleProvider({
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: 'sk-test-key-12345678',
+      model: 'openrouter/free',
+      label: 'OpenRouter',
+    });
+
+    const result = await provider.complete({
+      messages: [{ role: 'user', content: 'hi' }],
+      temperature: 0,
+      maxTokens: 100,
+      signal: new AbortController().signal,
+    });
+
+    expect(bodies.length).toBe(2);
+    expect(bodies[0].reasoning).toEqual({ effort: 'none' });
+    expect(bodies[1].reasoning).toBeUndefined();
+    expect(result.text).toBe('{"intent_type":"bugfix"}');
+  });
+});
