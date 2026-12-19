@@ -5434,6 +5434,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-sql",
+ "webkit2gtk",
 ]
 
 [[package]]

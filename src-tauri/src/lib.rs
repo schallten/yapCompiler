@@ -6,6 +6,7 @@ use std::time::Duration;
 use base64::Engine;
 
 use serde::{Deserialize, Serialize};
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::Emitter;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -480,6 +481,29 @@ pub fn run() {
     ];
 
     tauri::Builder::default()
+        // Allow the microphone for voice input. WebKitGTK on Linux denies every request by default.
+        .on_permission_request(|_webview, kind| match kind {
+            PermissionKind::Microphone => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            {
+                use tauri::Manager;
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.with_webview(|webview| {
+                        use webkit2gtk::{SettingsExt, WebViewExt};
+                        let view = webview.inner();
+                        if let Some(settings) = WebViewExt::settings(&view) {
+                            settings.set_enable_media_stream(true);
+                            settings.set_enable_mediasource(true);
+                        }
+                    });
+                }
+            }
+            let _ = app;
+            Ok(())
+        })
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:yapcompiler.db", migrations)
