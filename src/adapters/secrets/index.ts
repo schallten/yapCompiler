@@ -10,14 +10,27 @@ export function secretAccountForPreset(presetKey: string): string {
 
 export async function getSecret(account: string): Promise<string | null> {
   if (isTauriRuntime()) {
-    return invoke<string | null>('secret_get', { account });
+    try {
+      return await invoke<string | null>('secret_get', { account });
+    } catch {
+      // The OS keychain can be locked, missing, or still starting.
+      // Treat it as "no saved key" so the app still opens.
+      return null;
+    }
   }
   return browserSecrets.get(account) ?? null;
 }
 
 export async function setSecret(account: string, secret: string): Promise<void> {
   if (isTauriRuntime()) {
-    await invoke('secret_set', { account, secret });
+    try {
+      await invoke('secret_set', { account, secret });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Could not save the key in the OS keychain (${scrubSecrets(detail)}). Make sure the system keyring (Secret Service or KWallet) is running and unlocked, then try again.`,
+      );
+    }
     return;
   }
   browserSecrets.set(account, secret);

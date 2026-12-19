@@ -54,10 +54,29 @@ fn keychain_entry(account: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|error| error.to_string())
 }
 
+/// The OS keychain can fail briefly while it starts or unlocks (for example a D-Bus
+/// secret service that just came up), so retry twice before reporting an error.
+fn keychain_retry<T>(mut operation: impl FnMut() -> Result<T, keyring::Error>) -> Result<T, keyring::Error> {
+    let mut last_error = keyring::Error::NoEntry;
+    for attempt in 0..3 {
+        match operation() {
+            Ok(value) => return Ok(value),
+            Err(keyring::Error::NoEntry) => return Err(keyring::Error::NoEntry),
+            Err(error) => {
+                last_error = error;
+                if attempt < 2 {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+            }
+        }
+    }
+    Err(last_error)
+}
+
 #[tauri::command]
 fn secret_get(account: String) -> Result<Option<String>, String> {
     let entry = keychain_entry(&account)?;
-    match entry.get_password() {
+    match keychain_retry(|| entry.get_password()) {
         Ok(secret) => Ok(Some(secret)),
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(error) => Err(error.to_string()),
@@ -67,13 +86,13 @@ fn secret_get(account: String) -> Result<Option<String>, String> {
 #[tauri::command]
 fn secret_set(account: String, secret: String) -> Result<(), String> {
     let entry = keychain_entry(&account)?;
-    entry.set_password(&secret).map_err(|error| error.to_string())
+    keychain_retry(|| entry.set_password(&secret)).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 fn secret_delete(account: String) -> Result<(), String> {
     let entry = keychain_entry(&account)?;
-    match entry.delete_credential() {
+    match keychain_retry(|| entry.delete_credential()) {
         Ok(()) => Ok(()),
         Err(keyring::Error::NoEntry) => Ok(()),
         Err(error) => Err(error.to_string()),
