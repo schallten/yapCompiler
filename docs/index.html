@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YapCompiler — Stop prompt engineering. Start yapping.</title>
+    <meta
+      name="description"
+      content="YapCompiler turns messy words into clear, structured specs for AI coding agents. Free, local-first, bring your own key, no account."
+    />
+    <meta property="og:title" content="YapCompiler — Stop prompt engineering. Start yapping." />
+    <meta
+      property="og:description"
+      content="Turn messy words into clear specs for AI coding agents. Free, local-first, open source."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#0b0d10" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d10'/%3E%3Cpath d='M14 16h36a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H32l-10 8v-8h-8a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4z' fill='%234f94f7'/%3E%3Cpath d='M22 25h20M22 31h14M22 37h9' stroke='%230b0d10' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --paper: #0b0d10;
+        --paper-deep: #101318;
+        --panel: #14181e;
+        --panel-hover: #1b2028;
+        --ink: #d7dce3;
+        --ink-soft: #7c8696;
+        --line: #232a34;
+        --accent: #4f94f7;
+        --accent-soft: #12243c;
+        --moss: #6ac793;
+        --moss-soft: #13261c;
+        --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .wrap {
+        width: 100%;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* Nav */
+      header.nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(11, 13, 16, 0.86);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .nav-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 60px;
+        gap: 16px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: #eef1f5;
+      }
+
+      .brand svg {
+        width: 26px;
+        height: 26px;
+        display: block;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-size: 14px;
+      }
+
+      .nav-links a {
+        text-decoration: none;
+        color: var(--ink-soft);
+        transition: color 0.15s ease;
+      }
+
+      .nav-links a:hover {
+        color: var(--ink);
+      }
+
+      @media (max-width: 620px) {
+        .nav-links a.hide-sm {
+          display: none;
+        }
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 42px;
+        padding: 0 18px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease,
+          transform 0.15s ease;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #06111f;
+      }
+
+      .btn-primary:hover {
+        background: #6ba6f9;
+      }
+
+      .btn-ghost {
+        border-color: var(--line);
+        background: var(--panel);
+        color: var(--ink);
+      }
+
+      .btn-ghost:hover {
+        background: var(--panel-hover);
+        border-color: #303a47;
+      }
+
+      /* Hero */
+      .hero {
+        padding: 84px 0 56px;
+        background:
+          radial-gradient(700px 340px at 50% -60px, rgba(79, 148, 247, 0.16), transparent 70%),
+          var(--paper);
+        text-align: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--moss);
+      }
+
+      h1 {
+        margin: 22px auto 14px;
+        max-width: 760px;
+        font-size: clamp(36px, 6vw, 60px);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+        color: #f3f5f8;
+      }
+
+      h1 span {
+        color: var(--accent);
+      }
+
+      .lede {
+        margin: 0 auto;
+        max-width: 600px;
+        font-size: 18px;
+        color: var(--ink-soft);
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 30px;
+      }
+
+      .hero-note {
+        margin-top: 16px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+
+      .ph-badge {
+        margin-top: 26px;
+        display: flex;
+        justify-content: center;
+      }
+
+      .ph-badge img {
+        display: block;
+        border-radius: 8px;
+      }
+
+      /* App mock */
+      .mock {
+        margin: 54px auto 0;
+        max-width: 900px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper-deep);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+        text-align: left;
+      }
+
+      .mock-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .mock-bar i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #2c3440;
+        display: block;
+      }
+
+      .mock-title {
+        margin-left: 8px;
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+
+      .mock-body {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      @media (max-width: 760px) {
+        .mock-body {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .mock-pane {
+        padding: 18px;
+        min-width: 0;
+      }
+
+      .mock-pane + .mock-pane {
+        border-left: 1px solid var(--line);
+      }
+
+      @media (max-width: 760px) {
+        .mock-pane + .mock-pane {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+
+      .pane-label {
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        margin-bottom: 10px;
+      }
+
+      .yap {
+        font-size: 14px;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 14px;
+        min-height: 86px;
+      }
+
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .pill {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--ink-soft);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 10px;
+      }
+
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+
+      .tab {
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 6px;
+        color: var(--ink-soft);
+        border: 1px solid transparent;
+      }
+
+      .tab.active {
+        color: var(--accent);
+        background: var(--accent-soft);
+        border-color: rgba(79, 148, 247, 0.35);
+      }
+
+      .spec {
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.75;
+        color: #b9c2cf;
+        white-space: pre-wrap;
+        margin: 0;
+      }
+
+      .spec b {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .spec em {
+        color: var(--moss);
+        font-style: normal;
+      }
+
+      /* Sections */
+      section {
+        padding: 76px 0;
+      }
+
+      section.alt {
+        background: var(--paper-deep);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .kicker {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 10px;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-size: clamp(26px, 4vw, 36px);
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        color: #f0f3f7;
+      }
+
+      .section-lede {
+        margin: 0 0 38px;
+        max-width: 620px;
+        color: var(--ink-soft);
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+
+      @media (max-width: 780px) {
+        .steps {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        padding: 22px;
+      }
+
+      .step-num {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--accent);
+        margin-bottom: 12px;
+      }
+
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+        letter-spacing: -0.01em;
+        color: #eef1f5;
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 14px;
+        color: var(--ink-soft);
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+
+      @media (max-width: 900px) {
+        .features {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      @media (max-width: 600px) {
+        .features {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .feature h3 {
+        font-size: 15px;
+      }
+
+      .modes {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .modes th,
+      .modes td {
+        text-align: left;
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .modes th {
+        background: var(--panel);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        font-weight: 500;
+      }
+
+      .modes tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .modes td:first-child {
+        color: #eef1f5;
+        font-weight: 600;
+      }
+
+      .modes td {
+        color: var(--ink-soft);
+      }
+
+      .table-scroll {
+        overflow-x: auto;
+      }
+
+      /* Download */
+      .dl {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 26px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        padding: 30px;
+      }
+
+      .dl h2 {
+        margin-bottom: 8px;
+      }
+
+      .dl p {
+        margin: 0;
+        color: var(--ink-soft);
+        max-width: 540px;
+        font-size: 15px;
+      }
+
+      .dl-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 220px;
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 28px 0 40px;
+        font-size: 13px;
+        color: var(--ink-soft);
+      }
+
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .foot-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+
+      .foot-links a {
+        text-decoration: none;
+      }
+
+      .foot-links a:hover {
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="YapCompiler home">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="14" fill="#14181e" stroke="#232a34" />
+            <path
+              d="M14 16h36a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H32l-10 8v-8h-8a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4z"
+              fill="#4f94f7"
+            />
+            <path
+              d="M22 25h20M22 31h14M22 37h9"
+              stroke="#0b0d10"
+              stroke-width="3.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          YapCompiler
+        </a>
+        <nav class="nav-links" aria-label="Main">
+          <a class="hide-sm" href="#how">How it works</a>
+          <a class="hide-sm" href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="https://github.com/schallten/yapCompiler" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <div class="hero">
+        <div class="wrap">
+          <span class="eyebrow"><span class="dot"></span> Free · Local-first · Open source</span>
+          <h1>Stop prompt engineering.<br /><span>Start yapping.</span></h1>
+          <p class="lede">
+            YapCompiler turns messy words into clear, structured specs for AI coding agents.
+            Basic mode works offline with no setup. Bring your own model when you want more.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#download">Download for Linux</a>
+            <a
+              class="btn btn-ghost"
+              href="https://github.com/schallten/yapCompiler"
+              rel="noopener noreferrer"
+              >View on GitHub</a
+            >
+          </div>
+          <p class="hero-note">v0.1.0 · Apache-2.0 · No account · No telemetry</p>
+
+          <div class="ph-badge">
+            <a
+              href="https://www.producthunt.com/products/yapcompiler?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-yapcompiler"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><img
+                alt="yapCompiler - Turn messy words into clear specs for AI coding agents. | Product Hunt"
+                width="250"
+                height="54"
+                src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1371122&amp;theme=light&amp;t=1797679162134"
+            /></a>
+          </div>
+
+          <div class="mock" aria-hidden="true">
+            <div class="mock-bar">
+              <i></i><i></i><i></i>
+              <span class="mock-title">YapCompiler — Basic mode</span>
+            </div>
+            <div class="mock-body">
+              <div class="mock-pane">
+                <div class="pane-label">Your yap</div>
+                <div class="yap">
+                  add a search bar to the header and make it filter the product list as you type,
+                  don't let it hammer the api though
+                </div>
+                <div class="pills">
+                  <span class="pill">Basic</span>
+                  <span class="pill">+ Repo context</span>
+                </div>
+              </div>
+              <div class="mock-pane">
+                <div class="pane-label">Spec output</div>
+                <div class="tabs">
+                  <span class="tab">Markdown</span>
+                  <span class="tab">Claude Code</span>
+                  <span class="tab">Codex</span>
+                  <span class="tab active">Swarm</span>
+                  <span class="tab">JSON</span>
+                </div>
+                <pre class="spec"><b># Add header search with live filtering</b>
+
+<b>Constraints</b>
+- Debounce input before calling the API
+- Keep the current header layout
+
+<b>Acceptance criteria</b>
+- <em>[ ]</em> Typing filters the product list
+- <em>[ ]</em> API is not called on every keystroke
+
+<b>Assumptions</b>
+- Search matches product name</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section id="how" class="alt">
+        <div class="wrap">
+          <p class="kicker">How it works</p>
+          <h2>One input. A real specification.</h2>
+          <p class="section-lede">
+            Model text never goes straight to the output. It fills a validated schema, and
+            everything after that is pure and deterministic.
+          </p>
+          <div class="steps">
+            <div class="card">
+              <div class="step-num">01 — YAP</div>
+              <h3>Write it how you talk</h3>
+              <p>
+                Type the messy request. No prompt templates, no special wording. Add a repo folder
+                so the spec matches your codebase.
+              </p>
+            </div>
+            <div class="card">
+              <div class="step-num">02 — COMPILE</div>
+              <h3>Clarify and structure</h3>
+              <p>
+                Answer up to 3 questions, or compile anyway and let gaps become flagged
+                assumptions. Then get tasks, constraints, and criteria.
+              </p>
+            </div>
+            <div class="card">
+              <div class="step-num">03 — SHIP</div>
+              <h3>Export to your agent</h3>
+              <p>
+                Copy Markdown, a Claude Code brief, Codex <code>AGENTS.md</code>, a Swarm brief, or
+                raw JSON. Under about 800 tokens.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="wrap">
+          <p class="kicker">Features</p>
+          <h2>Useful before you add a key.</h2>
+          <p class="section-lede">
+            Basic mode is deterministic and byte-identical for the same input. Add a model when you
+            want richer specs.
+          </p>
+          <div class="features">
+            <div class="card feature">
+              <h3>Zero-setup basic mode</h3>
+              <p>
+                First launch compiles right away with offline rules. Recompile with AI later in one
+                click.
+              </p>
+            </div>
+            <div class="card feature">
+              <h3>Clarification with a diff</h3>
+              <p>
+                See exactly what changed after you answer questions. Unanswered gaps stay visible as
+                assumptions.
+              </p>
+            </div>
+            <div class="card feature">
+              <h3>Five export targets</h3>
+              <p>
+                Markdown, Claude Code task brief, Codex <code>AGENTS.md</code>, Swarm brief, and
+                raw JSON.
+              </p>
+            </div>
+            <div class="card feature">
+              <h3>Repo context</h3>
+              <p>
+                Pick a local folder once. A short summary is added to AI prompts. Basic mode stays
+                offline.
+              </p>
+            </div>
+            <div class="card feature">
+              <h3>Length budget</h3>
+              <p>
+                About 800 tokens per export. Risks drop first, then assumptions. Constraints and
+                acceptance criteria never drop.
+              </p>
+            </div>
+            <div class="card feature">
+              <h3>Local history</h3>
+              <p>
+                SQLite on your disk. Edit the output in the app, delete old specs, export or import
+                JSON.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="alt">
+        <div class="wrap">
+          <p class="kicker">Modes</p>
+          <h2>Bring your own model, or none.</h2>
+          <p class="section-lede">
+            No subscription, no hosted backend, no account. Keys go to your OS keychain only.
+          </p>
+          <div class="table-scroll">
+            <table class="modes">
+              <thead>
+                <tr>
+                  <th>Mode</th>
+                  <th>Needs</th>
+                  <th>Cost</th>
+                  <th>Output</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Basic (default)</td>
+                  <td>Nothing</td>
+                  <td>$0</td>
+                  <td>Deterministic template spec</td>
+                </tr>
+                <tr>
+                  <td>Local</td>
+                  <td>Ollama running</td>
+                  <td>$0</td>
+                  <td>Model quality, private</td>
+                </tr>
+                <tr>
+                  <td>BYOK</td>
+                  <td>Your API key</td>
+                  <td>Your tokens</td>
+                  <td>Model quality, best models</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="section-lede" style="margin: 22px 0 0; font-size: 14px">
+            Providers: Ollama, OpenAI, OpenRouter (free models work too), Anthropic, Gemini, and any
+            OpenAI-compatible URL.
+          </p>
+        </div>
+      </section>
+
+      <section id="download">
+        <div class="wrap">
+          <div class="dl">
+            <div>
+              <p class="kicker">Download</p>
+              <h2>Get YapCompiler v0.1.0</h2>
+              <p>
+                Free desktop app for Linux (.deb and AppImage). Grab the latest build from GitHub
+                Releases, or build from source on any OS with Bun and Rust.
+              </p>
+            </div>
+            <div class="dl-actions">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/schallten/yapCompiler/releases"
+                rel="noopener noreferrer"
+                >Download from Releases</a
+              >
+              <a
+                class="btn btn-ghost"
+                href="https://github.com/schallten/yapCompiler#develop"
+                rel="noopener noreferrer"
+                >Build from source</a
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <span>© 2026 YapCompiler · Apache-2.0 · Local-first, no telemetry.</span>
+        <div class="foot-links">
+          <a href="https://github.com/schallten/yapCompiler" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/schallten/yapCompiler/releases" rel="noopener noreferrer"
+            >Releases</a
+          >
+          <a href="https://github.com/schallten/yapCompiler/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/schallten/yapCompiler/issues">Issues</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
