@@ -1,9 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { RepoContext } from '../../adapters/files';
-import type { ByokConfig } from '../../adapters/providers/config';
 import type { Mode } from '../../core/pipeline/types';
 import { Button } from './ui/Button';
-import { VoiceInput } from './VoiceInput';
 
 interface YapInputProps {
   value: string;
@@ -12,7 +10,6 @@ interface YapInputProps {
   onCancel: () => void;
   isCompiling: boolean;
   mode: Mode;
-  byok?: ByokConfig;
   modeChip: ReactNode;
   upgradeDismissed: boolean;
   onDismissUpgrade: () => void;
@@ -28,7 +25,6 @@ export function YapInput({
   onCancel,
   isCompiling,
   mode,
-  byok,
   modeChip,
   upgradeDismissed,
   onDismissUpgrade,
@@ -119,12 +115,7 @@ export function YapInput({
           {isCompiling ? 'Working… you can cancel anytime.' : 'Ctrl/⌘ + Enter to compile'}
         </p>
         <div className="flex flex-wrap items-end gap-2">
-          <VoiceInput
-            value={value}
-            onChange={onChange}
-            disabled={isCompiling}
-            byok={byok}
-          />
+          {/* Voice input is hidden for now while the microphone flow is reworked. */}
           {isCompiling ? (
             <Button variant="outline" size="lg" onClick={onCancel} className="min-w-[132px]">
               Cancel
