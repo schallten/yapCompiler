@@ -27,6 +27,7 @@ export async function decomposeStage(
       extraction,
       context.sourceText ?? extraction.goal,
       context.clarifications,
+      context.repoContext,
     ),
     schema: decomposeResponseSchema,
     maxTokens: 2000,

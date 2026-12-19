@@ -10,6 +10,7 @@ const TARGETS: Array<{ id: RenderTarget; label: string }> = [
   { id: 'markdown', label: 'Markdown' },
   { id: 'claude-code', label: 'Claude Code' },
   { id: 'codex', label: 'Codex' },
+  { id: 'swarm', label: 'Swarm' },
   { id: 'json', label: 'JSON' },
 ];
 

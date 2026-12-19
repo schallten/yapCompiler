@@ -31,6 +31,7 @@ export interface StageContext {
   promptVersion?: string;
   clarifications?: Clarification[];
   sourceText?: string;
+  repoContext?: string;
 }
 
 export interface ExtractionResult {

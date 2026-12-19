@@ -22,7 +22,7 @@ export async function extractStage(
   const response = await runModelStage({
     stage: 'extract',
     provider,
-    messages: buildExtractMessages(input.text, input.clarifications),
+    messages: buildExtractMessages(input.text, input.clarifications, context.repoContext),
     schema: extractResponseSchema,
     maxTokens: 2400,
     signal: context.signal,

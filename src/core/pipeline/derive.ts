@@ -29,6 +29,7 @@ export async function deriveStage(
       extraction,
       tasks,
       context.sourceText ?? extraction.goal,
+      context.repoContext,
     ),
     schema: deriveResponseSchema,
     maxTokens: 1600,

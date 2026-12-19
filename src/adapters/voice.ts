@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
+import { isTauriRuntime } from './env';
 import { httpRequest } from './net/http';
 import { getByokPreset, type ByokConfig } from './providers/config';
 import { getSecret, secretAccountForPreset } from './secrets';
@@ -173,6 +175,112 @@ export async function startRecording(): Promise<ActiveRecording> {
       stopTracks();
     },
   };
+}
+
+export interface LocalVoiceStatus {
+  available: boolean;
+  binary?: string;
+  model?: string;
+  hint: string;
+}
+
+const VOSK_INSTALL_HINT =
+  'Install free local voice: run "uv tool install vosk", then download the 40 MB model with "curl -LO https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip && unzip -q vosk-model-small-en-us-0.15.zip -d ~/.cache/vosk".';
+
+/** Check whether the small local Vosk engine and a model are present. */
+export async function getLocalVoiceStatus(): Promise<LocalVoiceStatus> {
+  if (!isTauriRuntime()) {
+    return { available: false, hint: VOSK_INSTALL_HINT };
+  }
+  try {
+    const status = await invoke<LocalVoiceStatus>('vosk_status');
+    return { ...status, hint: status.hint || VOSK_INSTALL_HINT };
+  } catch {
+    return { available: false, hint: VOSK_INSTALL_HINT };
+  }
+}
+
+/** Decode a recording, mix to mono, resample to 16 kHz, and encode 16-bit PCM WAV. */
+async function blobToWav16k(blob: Blob): Promise<Uint8Array> {
+  const AudioCtor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtor) {
+    throw new Error('Audio decoding is not available on this system.');
+  }
+
+  const context = new AudioCtor();
+  let audioBuffer: AudioBuffer;
+  try {
+    const raw = await blob.arrayBuffer();
+    audioBuffer = await context.decodeAudioData(raw.slice(0));
+  } catch {
+    throw new Error('Could not decode the recording. Try again.');
+  } finally {
+    void context.close?.();
+  }
+
+  const sourceRate = audioBuffer.sampleRate;
+  const channels = audioBuffer.numberOfChannels;
+  const sourceLength = audioBuffer.length;
+  const targetRate = 16000;
+  const targetLength = Math.max(1, Math.round((sourceLength / sourceRate) * targetRate));
+
+  const mono = new Float32Array(sourceLength);
+  for (let channel = 0; channel < channels; channel += 1) {
+    const data = audioBuffer.getChannelData(channel);
+    for (let index = 0; index < sourceLength; index += 1) {
+      mono[index] += data[index] / channels;
+    }
+  }
+
+  const samples = new Int16Array(targetLength);
+  const ratio = sourceLength / targetLength;
+  for (let index = 0; index < targetLength; index += 1) {
+    const start = Math.floor(index * ratio);
+    const end = Math.max(start + 1, Math.floor((index + 1) * ratio));
+    let sum = 0;
+    let count = 0;
+    for (let cursor = start; cursor < end && cursor < sourceLength; cursor += 1) {
+      sum += mono[cursor];
+      count += 1;
+    }
+    const value = count > 0 ? sum / count : 0;
+    const clamped = Math.max(-1, Math.min(1, value));
+    samples[index] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+  }
+
+  const wav = new Uint8Array(44 + samples.length * 2);
+  const view = new DataView(wav.buffer);
+  const writeString = (offset: number, text: string) => {
+    for (let index = 0; index < text.length; index += 1) {
+      view.setUint8(offset + index, text.charCodeAt(index));
+    }
+  };
+  writeString(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeString(8, 'WAVE');
+  writeString(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+  for (let index = 0; index < samples.length; index += 1) {
+    view.setInt16(44 + index * 2, samples[index], true);
+  }
+  return wav;
+}
+
+/** Transcribe recorded audio on this machine with the small Vosk model. No key, no network. */
+export async function transcribeWithLocalVoice(blob: Blob): Promise<string> {
+  const wav = await blobToWav16k(blob);
+  const text = await invoke<string>('vosk_transcribe', { wavBase64: bytesToBase64(wav) });
+  return text.trim();
 }
 
 export interface WhisperConfig {

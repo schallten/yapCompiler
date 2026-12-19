@@ -5,7 +5,7 @@ import type { Clarification, ExtractionResult } from '../pipeline/types';
 import type { Task } from '../ir';
 
 /** Bump whenever any prompt text or stage schema changes (eval fixtures check this). */
-export const PROMPT_VERSION = 'prompts-2';
+export const PROMPT_VERSION = 'prompts-3';
 
 export const classifyResponseSchema = z.object({
   intent_type: IntentTypeSchema,
@@ -89,6 +89,12 @@ function formatClarifications(clarifications: Clarification[] = []): string {
   return `\n\nClarifications already answered by the user:\n${lines.join('\n')}`;
 }
 
+function formatRepoContext(repoContext?: string): string {
+  const trimmed = repoContext?.trim();
+  if (!trimmed) return '';
+  return `\n\nRepository context (use real paths and conventions from this context when relevant; do not invent files):\n${trimmed}`;
+}
+
 const CLASSIFY_SYSTEM_PROMPT = [
   'You are the classification stage of YapCompiler, a compiler that turns messy human requests into engineering specifications.',
   'Choose exactly one intent_type:',
@@ -144,20 +150,28 @@ const DERIVE_SYSTEM_PROMPT = [
 export function buildClassifyMessages(
   text: string,
   clarifications: Clarification[] = [],
+  repoContext?: string,
 ): Message[] {
   return [
     { role: 'system', content: CLASSIFY_SYSTEM_PROMPT },
-    { role: 'user', content: `Request:\n${text}${formatClarifications(clarifications)}` },
+    {
+      role: 'user',
+      content: `Request:\n${text}${formatClarifications(clarifications)}${formatRepoContext(repoContext)}`,
+    },
   ];
 }
 
 export function buildExtractMessages(
   text: string,
   clarifications: Clarification[] = [],
+  repoContext?: string,
 ): Message[] {
   return [
     { role: 'system', content: EXTRACT_SYSTEM_PROMPT },
-    { role: 'user', content: `Request:\n${text}${formatClarifications(clarifications)}` },
+    {
+      role: 'user',
+      content: `Request:\n${text}${formatClarifications(clarifications)}${formatRepoContext(repoContext)}`,
+    },
   ];
 }
 
@@ -166,6 +180,7 @@ export function buildDecomposeMessages(
   extraction: ExtractionResult,
   text: string,
   clarifications: Clarification[] = [],
+  repoContext?: string,
 ): Message[] {
   const requirements = extraction.requirements.map((item) => `- ${item.statement}`).join('\n');
   const constraints = extraction.constraints
@@ -184,6 +199,7 @@ export function buildDecomposeMessages(
     extraction.scope.exclude.length > 0
       ? `Out of scope: ${extraction.scope.exclude.join(', ')}`
       : '',
+    formatRepoContext(repoContext).trim(),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -199,6 +215,7 @@ export function buildDeriveMessages(
   extraction: ExtractionResult,
   tasks: Task[],
   text: string,
+  repoContext?: string,
 ): Message[] {
   const taskLines = tasks
     .map((task, index) => `${index + 1}. ${task.title} — ${task.detail}`)
@@ -213,6 +230,7 @@ export function buildDeriveMessages(
     `Goal: ${extraction.goal}`,
     `Tasks:\n${taskLines}`,
     constraints ? `Constraints:\n${constraints}` : '',
+    formatRepoContext(repoContext).trim(),
   ]
     .filter(Boolean)
     .join('\n\n');

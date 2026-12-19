@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ByokConfig } from '../../adapters/providers/config';
 import {
+  getLocalVoiceStatus,
   hasAudioRecording,
   hasSpeechRecognition,
   resolveWhisperConfig,
   startRecording,
   startSpeechRecognition,
+  transcribeWithLocalVoice,
   transcribeWithWhisper,
   type ActiveRecording,
   type WhisperConfig,
@@ -43,6 +45,7 @@ export function VoiceInput({ value, onChange, disabled, byok }: VoiceInputProps)
   const recognizerRef = useRef<{ stop: () => void } | null>(null);
   const recordingRef = useRef<ActiveRecording | null>(null);
   const whisperRef = useRef<WhisperConfig | null>(null);
+  const engineRef = useRef<'local' | 'whisper'>('whisper');
   const webSpeechAvailable = hasSpeechRecognition();
 
   useEffect(() => {
@@ -79,35 +82,55 @@ export function VoiceInput({ value, onChange, disabled, byok }: VoiceInputProps)
       return;
     }
 
-    const config = await resolveWhisperConfig(byok);
-    if (!config) {
-      setError(
-        'Voice on this system records audio and transcribes it with Whisper. Open the mode chip → BYOK, add an OpenAI or Custom (OpenAI-compatible) key, then try again.',
-      );
+    const local = await getLocalVoiceStatus();
+    if (local.available) {
+      engineRef.current = 'local';
+      try {
+        recordingRef.current = await startRecording();
+        setState('recording');
+        setHint('Free local voice. Click stop to transcribe.');
+      } catch (caught) {
+        setError(getErrorMessage(caught, 'Could not access the microphone.'));
+      }
       return;
     }
 
-    whisperRef.current = config;
-    try {
-      recordingRef.current = await startRecording();
-      setState('recording');
-    } catch (caught) {
-      setError(getErrorMessage(caught, 'Could not access the microphone.'));
+    const config = await resolveWhisperConfig(byok);
+    if (config) {
+      engineRef.current = 'whisper';
+      whisperRef.current = config;
+      try {
+        recordingRef.current = await startRecording();
+        setState('recording');
+      } catch (caught) {
+        setError(getErrorMessage(caught, 'Could not access the microphone.'));
+      }
+      return;
     }
+
+    setError(
+      `No speech engine is available. ${local.hint} Or open the mode chip → BYOK and add an OpenAI or Custom key to use Whisper.`,
+    );
   }
 
   async function stopMicRecording() {
     const recording = recordingRef.current;
     const config = whisperRef.current;
+    const engine = engineRef.current;
     recordingRef.current = null;
-    if (!recording || !config) return;
+    if (!recording) return;
 
     setState('transcribing');
+    setHint(null);
     try {
       const blob = await recording.stop();
       if (blob.size === 0) throw new Error('No audio was recorded.');
-      const text = await transcribeWithWhisper(blob, config);
+      const text =
+        engine === 'local'
+          ? await transcribeWithLocalVoice(blob)
+          : await transcribeWithWhisper(blob, config as WhisperConfig);
       if (text) onChange(joinText(value, text));
+      else setError('No speech was recognized. Try again and speak clearly.');
     } catch (caught) {
       setError(getErrorMessage(caught, 'Transcription failed.'));
     } finally {
@@ -155,7 +178,7 @@ export function VoiceInput({ value, onChange, disabled, byok }: VoiceInputProps)
         title={
           webSpeechAvailable
             ? 'Speak your request. The app turns speech into text.'
-            : 'Record your request and transcribe it with your OpenAI-compatible key.'
+            : 'Record your request and transcribe it locally or with your OpenAI-compatible key.'
         }
         className={cn(
           'min-w-[118px]',

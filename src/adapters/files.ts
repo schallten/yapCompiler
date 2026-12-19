@@ -2,6 +2,20 @@ import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { isTauriRuntime } from './env';
 
+export interface RepoContext {
+  path: string;
+  summary: string;
+}
+
+/** Pick a local project folder and read a short summary of its layout and manifests. */
+export async function pickRepoContext(): Promise<RepoContext | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await open({ directory: true, multiple: false });
+  if (!selected || Array.isArray(selected)) return null;
+  const summary = await invoke<string>('read_repo_context', { path: selected });
+  return { path: selected, summary };
+}
+
 /** Save text to a file the user picks. Returns false when the user cancels. */
 export async function saveTextFile(defaultName: string, contents: string): Promise<boolean> {
   if (isTauriRuntime()) {

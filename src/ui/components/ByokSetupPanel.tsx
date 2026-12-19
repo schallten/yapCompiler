@@ -144,6 +144,20 @@ export function ByokSetupPanel({
         </label>
       </div>
 
+      {presetKey === 'openrouter' && (
+        <p className="text-[11px] leading-relaxed text-ink-soft">
+          Free models work too. Try{' '}
+          <button
+            type="button"
+            onClick={() => changeField(setModel)('openrouter/free')}
+            className="font-mono text-[11px] text-accent underline-offset-2 hover:underline"
+          >
+            openrouter/free
+          </button>{' '}
+          — no credits needed.
+        </p>
+      )}
+
       {preset.needsBaseUrl && (
         <label className="block">
           <span className="font-mono text-[10px] uppercase tracking-wide text-ink-soft">

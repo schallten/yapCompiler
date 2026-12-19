@@ -17,7 +17,7 @@ export async function classifyStage(
   const response = await runModelStage({
     stage: 'classify',
     provider,
-    messages: buildClassifyMessages(input.text, input.clarifications),
+    messages: buildClassifyMessages(input.text, input.clarifications, context.repoContext),
     schema: classifyResponseSchema,
     maxTokens: 300,
     signal: context.signal,

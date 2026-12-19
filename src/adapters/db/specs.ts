@@ -211,6 +211,16 @@ export async function updateSpecEdit(
   );
 }
 
+export async function deleteSpec(id: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    writeFallbackSpecs(readFallbackSpecs().filter((spec) => spec.id !== id));
+    return;
+  }
+
+  const database = await getDatabase();
+  await database.execute('DELETE FROM specs WHERE id = ?', [id]);
+}
+
 export async function countSpecs(): Promise<number> {
   if (!isTauriRuntime()) {
     return readFallbackSpecs().length;

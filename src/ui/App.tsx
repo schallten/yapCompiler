@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   countSpecs,
+  deleteSpec,
   exportAllSpecs,
   importSpecs,
   listSpecs,
@@ -10,7 +11,7 @@ import {
   type StoredSpec,
 } from '../adapters/db/specs';
 import { setSetting } from '../adapters/db/settings';
-import { pickTextFile, saveTextFile } from '../adapters/files';
+import { pickRepoContext, pickTextFile, saveTextFile, type RepoContext } from '../adapters/files';
 import { detectEnvironment } from '../adapters/onboarding';
 import { createProviderForMode } from '../adapters/providers';
 import {
@@ -69,6 +70,7 @@ export function App() {
   const [specCount, setSpecCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [repoContext, setRepoContext] = useState<RepoContext | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -262,6 +264,7 @@ export function App() {
         model,
         signal: controller.signal,
         clarifications: options?.clarifications ?? [],
+        repoContext: repoContext?.summary,
       });
 
       const record: StoredSpec = {
@@ -498,6 +501,7 @@ export function App() {
           rawEditedTarget === 'markdown' ||
           rawEditedTarget === 'claude-code' ||
           rawEditedTarget === 'codex' ||
+          rawEditedTarget === 'swarm' ||
           rawEditedTarget === 'json'
             ? rawEditedTarget
             : undefined;
@@ -549,6 +553,47 @@ export function App() {
       });
     } finally {
       setIsBusy(false);
+    }
+  }
+
+  async function handleDeleteSpec(spec: StoredSpec) {
+    setIsBusy(true);
+    try {
+      await deleteSpec(spec.id);
+      const updatedSpecs = await listSpecs(100);
+      setSpecs(updatedSpecs);
+      setSpecCount(await countSpecs().catch(() => updatedSpecs.length));
+      if (activeSpec?.id === spec.id) {
+        setActiveSpec(null);
+        setRenderedOutput('');
+        setDiff(null);
+      }
+      setNotice('Deleted the spec.');
+    } catch (error) {
+      setErrorState({
+        title: 'Delete failed',
+        message: getErrorMessage(error, 'Delete failed.'),
+        canFallbackToBasic: false,
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handlePickRepo() {
+    try {
+      const picked = await pickRepoContext();
+      if (!picked) return;
+      setRepoContext(picked);
+      setNotice(
+        `Using repo context from ${picked.path}. AI modes will read its layout and manifests.`,
+      );
+    } catch (error) {
+      setErrorState({
+        title: 'Could not read the repo',
+        message: getErrorMessage(error, 'Could not read the repo folder.'),
+        canFallbackToBasic: false,
+      });
     }
   }
 
@@ -636,6 +681,7 @@ export function App() {
         isBusy={isBusy}
         onSelect={handleSelectSpec}
         onNewYap={handleNewYap}
+        onDelete={handleDeleteSpec}
         onExportAll={handleExportAll}
         onImport={handleImport}
         onPrune={handlePrune}
@@ -666,6 +712,9 @@ export function App() {
             }
             upgradeDismissed={upgradeDismissed}
             onDismissUpgrade={handleDismissUpgrade}
+            repoContext={repoContext}
+            onPickRepo={handlePickRepo}
+            onClearRepo={() => setRepoContext(null)}
           />
 
           {notice && (

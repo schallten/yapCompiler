@@ -3,8 +3,9 @@ import { fitSpecToBudget, DEFAULT_TOKEN_BUDGET } from './budget';
 import { renderClaudeCode } from './claudeCode';
 import { renderCodex } from './codex';
 import { renderMarkdown } from './markdown';
+import { renderSwarm } from './swarm';
 
-export type RenderTarget = 'markdown' | 'claude-code' | 'codex' | 'json';
+export type RenderTarget = 'markdown' | 'claude-code' | 'codex' | 'swarm' | 'json';
 
 /** JSON is the IR verbatim, with no trimming. */
 export function renderJson(spec: Spec): string {
@@ -29,6 +30,9 @@ export function renderSpec(
   }
   if (target === 'codex') {
     return fitSpecToBudget(spec, renderCodex, maxTokens);
+  }
+  if (target === 'swarm') {
+    return fitSpecToBudget(spec, renderSwarm, maxTokens);
   }
 
   throw new Error(`Unsupported export target: ${String(target)}`);

@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { RepoContext } from '../../adapters/files';
 import type { ByokConfig } from '../../adapters/providers/config';
 import type { Mode } from '../../core/pipeline/types';
 import { Button } from './ui/Button';
@@ -15,6 +16,9 @@ interface YapInputProps {
   modeChip: ReactNode;
   upgradeDismissed: boolean;
   onDismissUpgrade: () => void;
+  repoContext: RepoContext | null;
+  onPickRepo: () => void | Promise<void>;
+  onClearRepo: () => void;
 }
 
 export function YapInput({
@@ -28,6 +32,9 @@ export function YapInput({
   modeChip,
   upgradeDismissed,
   onDismissUpgrade,
+  repoContext,
+  onPickRepo,
+  onClearRepo,
 }: YapInputProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -60,6 +67,39 @@ export function YapInput({
         className="mt-4 min-h-[170px] w-full resize-y rounded-xl border border-line bg-paper p-4 text-[16px] leading-relaxed text-ink placeholder:text-ink-soft/55 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
         spellCheck
       />
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {repoContext ? (
+          <>
+            <span
+              title={repoContext.path}
+              className="max-w-full truncate rounded-full border border-line bg-paper px-2.5 py-1 font-mono text-[10px] text-ink-soft"
+            >
+              repo context: {repoContext.path.split('/').filter(Boolean).pop() || repoContext.path}
+            </span>
+            <button
+              type="button"
+              onClick={onClearRepo}
+              className="font-mono text-[10px] uppercase tracking-wide text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+            >
+              Remove
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void onPickRepo()}
+            className="rounded-full border border-dashed border-line px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-ink-soft transition-colors hover:border-accent hover:text-ink"
+          >
+            + Add repo context
+          </button>
+        )}
+        {repoContext && (
+          <span className="font-mono text-[10px] text-ink-soft">
+            The spec will use real paths from this folder.
+          </span>
+        )}
+      </div>
 
       {mode === 'basic' && !upgradeDismissed && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-accent-soft/60 px-3 py-2 text-xs text-ink">

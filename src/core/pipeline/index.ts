@@ -22,6 +22,8 @@ export interface CompileOptions {
   model?: string;
   signal?: AbortSignal;
   clarifications?: Clarification[];
+  /** Short summary of the user's local project folder. */
+  repoContext?: string;
   target?: RenderTarget;
   /** Injectable clock and id keep tests and basic-mode output deterministic. */
   now?: Date;
@@ -68,6 +70,7 @@ export async function compile(input: string, options: CompileOptions): Promise<C
     promptVersion,
     clarifications: normalized.clarifications,
     sourceText: normalized.text,
+    repoContext: options.repoContext,
   };
 
   const intentType = await classifyStage(normalized, context);
