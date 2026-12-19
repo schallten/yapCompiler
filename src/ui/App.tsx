@@ -12,10 +12,15 @@ import {
   type LocalConfig,
 } from '../adapters/providers/config';
 import type { OllamaProbeResult } from '../adapters/providers/ollamaProbe';
+import type { Spec } from '../core/ir';
 import { compile } from '../core/pipeline';
-import type { Mode } from '../core/pipeline/types';
+import type { Clarification, Mode } from '../core/pipeline/types';
 import { AbortedError, ModelOutputError, type Provider } from '../core/ports';
 import { renderSpec, type RenderTarget } from '../core/render';
+import { convertOpenQuestionsToAssumptions } from '../core/validate/ambiguity';
+import { diffSpecs, type SpecDiff } from '../core/validate/diff';
+import { ClarifyPanel } from './components/ClarifyPanel';
+import { DiffPanel } from './components/DiffPanel';
 import { ErrorPanel } from './components/ErrorPanel';
 import { HistorySidebar } from './components/HistorySidebar';
 import { ModeChip } from './components/ModeChip';
@@ -49,6 +54,7 @@ export function App() {
   const [isCompiling, setIsCompiling] = useState(false);
   const [errorState, setErrorState] = useState<CompileErrorState | null>(null);
   const [upgradeDismissed, setUpgradeDismissed] = useState(false);
+  const [diff, setDiff] = useState<SpecDiff | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -207,6 +213,7 @@ export function App() {
     text: string,
     mode: Mode,
     configForRun: AppModeConfig = modeConfig,
+    options?: { clarifications?: Clarification[]; previousSpec?: Spec },
   ) {
     if (!text.trim() || isCompiling) return;
 
@@ -237,6 +244,7 @@ export function App() {
         provider,
         model,
         signal: controller.signal,
+        clarifications: options?.clarifications ?? [],
       });
 
       const record: StoredSpec = {
@@ -249,6 +257,7 @@ export function App() {
         model: result.spec.source.model,
         prompt_version: result.spec.source.prompt_version,
         user_edited: false,
+        clarifications: options?.clarifications ?? [],
       };
 
       await saveSpec(record);
@@ -257,6 +266,7 @@ export function App() {
       setSpecs(updatedSpecs);
       setActiveSpec(record);
       setRenderedOutput(result.rendered);
+      setDiff(options?.previousSpec ? diffSpecs(options.previousSpec, result.spec) : null);
     } catch (error) {
       if (error instanceof AbortedError) {
         // The user cancelled; keep the input untouched and show no error.
@@ -336,6 +346,39 @@ export function App() {
     await runCompile(text, 'basic', nextConfig);
   }
 
+  async function handleClarifyAnswers(answers: Clarification[]) {
+    if (!activeSpec || isCompiling) return;
+    const combined = [...(activeSpec.clarifications ?? []), ...answers];
+    await runCompile(activeSpec.input_text, activeSpec.mode, modeConfig, {
+      clarifications: combined,
+      previousSpec: activeSpec.ir,
+    });
+  }
+
+  async function handleCompileAnyway() {
+    if (!activeSpec || isCompiling) return;
+    const updatedIr = convertOpenQuestionsToAssumptions(activeSpec.ir);
+    const updatedRecord: StoredSpec = { ...activeSpec, ir: updatedIr };
+
+    try {
+      await saveSpec(updatedRecord);
+      const updatedSpecs = await listSpecs(100);
+      setSpecs(updatedSpecs);
+      setActiveSpec(updatedRecord);
+      setRenderedOutput(
+        updatedRecord.edited_output ??
+          renderSpec(updatedIr, updatedRecord.edited_target ?? 'markdown'),
+      );
+      setDiff(null);
+    } catch (error) {
+      setErrorState({
+        title: 'Could not save the spec',
+        message: getErrorMessage(error, 'Could not save the spec.'),
+        canFallbackToBasic: false,
+      });
+    }
+  }
+
   function handleSelectSpec(spec: StoredSpec) {
     const nextTarget: RenderTarget = spec.edited_target ?? 'markdown';
     setActiveSpec(spec);
@@ -343,6 +386,7 @@ export function App() {
     setRenderedOutput(spec.edited_output ?? renderSpec(spec.ir, nextTarget));
     setErrorState(null);
     setModeMenuOpen(false);
+    setDiff(null);
   }
 
   function handleNewYap() {
@@ -351,6 +395,7 @@ export function App() {
     setRenderedOutput('');
     setErrorState(null);
     setModeMenuOpen(false);
+    setDiff(null);
   }
 
   function handleDismissUpgrade() {
@@ -428,6 +473,16 @@ export function App() {
             />
           )}
 
+          {activeSpec && activeSpec.ir.open_questions.length > 0 && (
+            <ClarifyPanel
+              key={activeSpec.id}
+              questions={activeSpec.ir.open_questions}
+              isCompiling={isCompiling}
+              onSubmitAnswers={(answers) => void handleClarifyAnswers(answers)}
+              onCompileAnyway={() => void handleCompileAnyway()}
+            />
+          )}
+
           {activeSpec && renderedOutput && (
             <OutputPanel
               record={activeSpec}
@@ -437,6 +492,8 @@ export function App() {
               onRecompileWithAi={() => void handleRecompileWithAi(activeSpec)}
             />
           )}
+
+          {diff && <DiffPanel diff={diff} />}
         </div>
       </main>
     </div>
